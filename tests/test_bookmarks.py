@@ -132,3 +132,29 @@ def test_old_unencrypted_files_are_converted(tmp_path):
     (tmp_path / "profile.json").write_text('{"name": "Other", "bio": ""}')
     assert store.load_profile(safe_at(tmp_path))["name"] == "Sam"
     assert (tmp_path / "profile.json").exists()
+
+
+def test_brave_file(tmp_path):
+    source = tmp_path / "Bookmarks"
+    source.write_text("""{"checksum": "x", "version": 1, "roots": {
+      "bookmark_bar": {"type": "folder", "name": "Bookmarks bar", "children": [
+        {"type": "folder", "name": "News", "children": [
+          {"type": "url", "name": "Caf\\u00e9", "url": "https://a.example/",
+           "date_added": "13300000000000000"}]},
+        {"type": "url", "name": "b", "url": "brave://settings/"}]},
+      "other": {"type": "folder", "name": "Other bookmarks", "children": []},
+      "synced": {"type": "folder", "name": "Mobile", "children": []}}}""", encoding="utf-8")
+    book = Bookmarks(safe_at(tmp_path / "data"))
+    assert book.import_file(source) == 2
+    link = book.search("caf")[0]
+    assert book.trail(link) == "Bookmarks > Imported from Bookmarks > Bookmarks bar > News > Caf\u00e9"
+    assert book.nodes[link]["attrs"] == {"add_date": "1655526400"}
+    source.write_text('{"something": 1}')
+    with pytest.raises(ValueError, match="Brave"):
+        book.import_file(source)
+
+
+def test_import_file_reads_html(tmp_path):
+    source = tmp_path / "export.html"
+    source.write_text(EXPORT, encoding="utf-8")
+    assert Bookmarks(safe_at(tmp_path / "data")).import_file(source) == 2
