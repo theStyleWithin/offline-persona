@@ -1,7 +1,26 @@
 # offline-persona
 a simple offline bio of your offline and online digital self. Your computer and what you do on it is essentially an extension of yourself.
 
-## First feature: offline age check (prototype)
+## The app
+
+```bash
+pip install -e '.[scan]'
+```
+```bash
+python -m persona app
+```
+
+- **Home:** your name, a picture and a note about yourself.
+- **Age verification:** the age check described below.
+- **Bookmarks:** import the HTML file your browser exports, then search, edit,
+  reorder and export. Folders can be nested as deep as you like.
+
+The app never uses the network. Opening a bookmark hands the address to your
+web browser. Your profile and bookmarks are kept in `~/.offline-persona`,
+readable only by your account but **not encrypted**. The window needs Tk
+(on Linux, the `python3-tk` package).
+
+## Offline age check (prototype)
 
 Check a document once, on your own computer, then delete it. Services get a
 "yes, over 18" answer and nothing about who you are.

@@ -86,6 +86,12 @@ def demo(args) -> None:
             print(f"{label}: rejected ({error})")
 
 
+def run_app(args) -> None:
+    from .app import App  # imported here so the other commands work without Tk
+
+    App(vault_path=args.vault).mainloop()
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="persona", description="Offline age check prototype")
     parser.add_argument("--vault", type=Path, default=Path.home() / ".offline-persona.vault")
@@ -103,6 +109,7 @@ def main(argv=None) -> int:
     p.add_argument("request", type=Path)
     p.set_defaults(run=approve)
     commands.add_parser("demo", help="try a pretend service").set_defaults(run=demo)
+    commands.add_parser("app", help="open the window").set_defaults(run=run_app)
     args = parser.parse_args(argv)
     try:
         args.run(args)
