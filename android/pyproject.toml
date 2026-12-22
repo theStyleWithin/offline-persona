@@ -1,0 +1,21 @@
+[tool.briefcase]
+project_name = "Offline Persona"
+bundle = "io.github.thestylewithin"
+version = "0.1.0"
+url = "https://github.com/theStyleWithin/offline-persona"
+license = "LicenseRef-proprietary"  # the owner has not chosen a licence yet
+license_files = []
+author = "theStyleWithin"
+author_email = "theStyleWithin@users.noreply.github.com"
+
+[tool.briefcase.app.offlinepersona]
+formal_name = "Offline Persona"
+description = "Your profile and bookmarks, encrypted and offline"
+sources = ["src/offlinepersona", "../persona"]
+
+[tool.briefcase.app.offlinepersona.android]
+requires = ["toga-android==0.6.0", "cryptography", "pillow"]
+min_os_version = "26"
+# The app never uses the network, so it must not be able to.
+permission."android.permission.INTERNET" = false
+permission."android.permission.ACCESS_NETWORK_STATE" = false

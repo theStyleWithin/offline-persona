@@ -95,3 +95,39 @@ jobs:
           if ($p.ExitCode) { throw "self-test failed" }
       - uses: actions/upload-artifact@v4
         with: {name: windows-packages, path: dist/*.exe, if-no-files-found: error}
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install briefcase==0.4.8 toga-core==0.6.0 toga-dummy==0.6.0 cryptography pillow pytest
+      - run: python -m pytest -q android/tests
+      - name: Build the APK
+        working-directory: android
+        run: |
+          briefcase create android --no-input
+          briefcase build android --no-input
+          cp "$(find build -name 'app-debug.apk' | head -1)" ../Offline-Persona.apk
+      - name: The app must not be able to use the network
+        run: |
+          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt
+          "$aapt" dump permissions Offline-Persona.apk
+          ! "$aapt" dump permissions Offline-Persona.apk | grep -E "INTERNET|NETWORK"
+      - uses: actions/upload-artifact@v4
+        with: {name: android-apk, path: Offline-Persona.apk, if-no-files-found: error}
+      - name: Allow the emulator to use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+              sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run it on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          script: |
+            adb install Offline-Persona.apk
+            python android/tests/smoke.py || { adb logcat -d | grep -iE "python|Traceback|AndroidRuntime" | tail -80; exit 1; }

@@ -12,3 +12,5 @@ build/
 dist/
 *.spec
 build.appimagetool
+android/logs/
+*.apk
