@@ -130,4 +130,4 @@ jobs:
           arch: x86_64
           script: |
             adb install Offline-Persona.apk
-            python android/tests/smoke.py || { adb logcat -d | grep -iE "python|Traceback|AndroidRuntime" | tail -80; exit 1; }
+            python android/tests/smoke.py || { adb logcat -d -s python.stdout:V python.stderr:V AndroidRuntime:E | tail -120; exit 1; }
