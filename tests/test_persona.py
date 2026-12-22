@@ -1,3 +1,4 @@
+import os
 import shutil
 from datetime import date
 
@@ -66,7 +67,8 @@ def test_vault_hides_everything(tmp_path):
     path = tmp_path / "v"
     vault.create(path, "correct horse", "mrz")
     assert "over18" not in path.read_text()
-    assert path.stat().st_mode & 0o777 == 0o600
+    if os.name == "posix":  # Windows has no such permission bits
+        assert path.stat().st_mode & 0o777 == 0o600
     with pytest.raises(vault.VaultError):
         vault.open_vault(path, "wrong horse")
     with pytest.raises(vault.VaultError):

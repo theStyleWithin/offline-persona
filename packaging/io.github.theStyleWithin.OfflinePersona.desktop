@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Offline Persona
+Comment=Your profile and bookmarks, encrypted and offline
+Exec=offline-persona
+Icon=io.github.theStyleWithin.OfflinePersona
+Categories=Utility;
+Terminal=false
