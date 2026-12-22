@@ -15,9 +15,12 @@ python -m persona app
 - **Bookmarks:** import the HTML file your browser exports, then search, edit,
   reorder and export. Folders can be nested as deep as you like.
 
-The app never uses the network. Opening a bookmark hands the address to your
-web browser. Your profile and bookmarks are kept in `~/.offline-persona`,
-readable only by your account but **not encrypted**. The window needs Tk
+The app never uses the network and is not a browser: it lists and organises your
+bookmarks but never opens them. Your profile, picture and bookmarks are kept in `~/.offline-persona`, encrypted
+with a passphrase you choose when the app first opens. **If you forget it, they
+cannot be recovered.** **Lock** saves and closes your data without quitting.
+Exported bookmark files are not encrypted. The age record keeps its own
+passphrase. The window needs Tk
 (on Linux, the `python3-tk` package).
 
 ## Offline age check (prototype)

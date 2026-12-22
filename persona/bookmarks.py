@@ -7,22 +7,21 @@ import html
 from html.parser import HTMLParser
 from pathlib import Path
 
-from .store import load_json, save_json
+from .store import Safe
 
 ROOT = "0"
-_OPENABLE = ("http://", "https://")
 
 
 class Bookmarks:
-    def __init__(self, path: Path):
-        self.path = path
-        data = load_json(path, None) or {
+    def __init__(self, safe: Safe):
+        self.safe = safe
+        data = safe.read_json("bookmarks.json", None) or {
             "next": 1, "nodes": {ROOT: {"type": "folder", "title": "Bookmarks",
                                         "parent": None, "children": []}}}
         self.nodes, self._next = data["nodes"], data["next"]
 
     def save(self) -> None:
-        save_json(self.path, {"next": self._next, "nodes": self.nodes})
+        self.safe.write_json("bookmarks.json", {"next": self._next, "nodes": self.nodes})
 
     def add(self, parent: str, kind: str, title: str = "", url: str = "", attrs=None) -> str:
         key = str(self._next)
@@ -92,10 +91,6 @@ class Bookmarks:
                 if len(found) == limit:
                     break
         return found
-
-    def openable(self, key: str) -> bool:
-        """Only web addresses are opened; scripts and local files never are."""
-        return self.nodes[key].get("url", "").lower().startswith(_OPENABLE)
 
     def import_html(self, source: Path) -> int:
         """Add a browser's export as a new folder. Nothing existing is changed."""

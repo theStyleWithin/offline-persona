@@ -1,7 +1,15 @@
+import io
+
 import pytest
 
 from persona import store
 from persona.bookmarks import ROOT, Bookmarks
+
+
+def safe_at(folder):
+    if store.Safe.exists(folder):
+        return store.Safe.open(folder, "correct horse")
+    return store.Safe.create(folder, "correct horse")
 
 EXPORT = """<!DOCTYPE NETSCAPE-Bookmark-file-1>
 <H1>Bookmarks</H1>
@@ -28,7 +36,7 @@ def shape(book, start):
 def imported(tmp_path, text, name="b"):
     source = tmp_path / f"{name}.html"
     source.write_text(text, encoding="utf-8")
-    book = Bookmarks(tmp_path / f"{name}.json")
+    book = Bookmarks(safe_at(tmp_path / name))
     book.import_html(source)
     return book, book.nodes[ROOT]["children"][0]
 
@@ -41,7 +49,6 @@ def test_import_keeps_structure(tmp_path):
     link = book.search("a & b")[0]
     assert book.nodes[link]["url"] == "https://a.example/?q=1&r=2"
     assert book.nodes[link]["note"] == "a note"
-    assert book.openable(link) and not book.openable(book.search("script")[0])
 
 
 def test_export_round_trip(tmp_path):
@@ -59,7 +66,7 @@ def test_very_deep_folders_survive(tmp_path):
             + "</DL>" * (depth + 1))
     book, _ = imported(tmp_path, text)
     book.save()
-    reopened = Bookmarks(book.path)
+    reopened = Bookmarks(safe_at(book.safe.folder))
     leaf = reopened.search("end")[0]
     assert reopened.trail(leaf).count(" > ") == depth + 2
     reopened.export_html(tmp_path / "deep.html")
@@ -68,7 +75,7 @@ def test_very_deep_folders_survive(tmp_path):
 
 
 def test_move_and_reorder(tmp_path):
-    book = Bookmarks(tmp_path / "b.json")
+    book = Bookmarks(safe_at(tmp_path))
     a = book.add(ROOT, "folder", "a")
     b = book.add(a, "folder", "b")
     c = book.add(ROOT, "link", "c", "https://c.example")
@@ -88,13 +95,40 @@ def test_not_a_bookmark_file(tmp_path):
 def test_profile_and_picture(tmp_path):
     from PIL import Image
 
-    folder = tmp_path / "data"
-    store.save_profile(folder, "Sam", "hi")
-    assert store.load_profile(folder) == {"name": "Sam", "bio": "hi"}
+    safe = safe_at(tmp_path / "data")
+    store.save_profile(safe, "Sam", "secret bio")
+    assert store.load_profile(safe) == {"name": "Sam", "bio": "secret bio"}
     exif = Image.Exif()
     exif[0x010F] = "SecretCamera"
     Image.new("RGB", (800, 600), "red").save(tmp_path / "p.jpg", exif=exif)
-    saved = store.set_picture(folder, tmp_path / "p.jpg")
-    assert b"SecretCamera" not in saved.read_bytes()
-    with Image.open(saved) as picture:
+    store.set_picture(safe, tmp_path / "p.jpg")
+    saved = safe.read("picture.png")
+    assert b"SecretCamera" not in saved
+    with Image.open(io.BytesIO(saved)) as picture:
         assert picture.size == (320, 320)
+    on_disk = b"".join(p.read_bytes() for p in safe.folder.iterdir())
+    assert b"secret bio" not in on_disk and b"PNG" not in on_disk[:8]
+
+
+def test_wrong_passphrase_and_tampering(tmp_path):
+    safe = safe_at(tmp_path)
+    store.save_profile(safe, "Sam", "")
+    with pytest.raises(ValueError, match="wrong passphrase"):
+        store.Safe.open(tmp_path, "wrong horse")
+    with pytest.raises(ValueError, match="already"):
+        store.Safe.create(tmp_path, "another one")
+    path = tmp_path / "profile.json.enc"
+    path.write_bytes(path.read_bytes()[:-1] + bytes([path.read_bytes()[-1] ^ 1]))
+    with pytest.raises(ValueError, match="damaged"):
+        store.load_profile(safe)
+
+
+def test_old_unencrypted_files_are_converted(tmp_path):
+    (tmp_path / "profile.json").write_text('{"name": "Sam", "bio": "old"}')
+    safe = safe_at(tmp_path)
+    assert store.load_profile(safe)["bio"] == "old"
+    assert not (tmp_path / "profile.json").exists()
+    # A different readable file appearing later is neither used nor destroyed.
+    (tmp_path / "profile.json").write_text('{"name": "Other", "bio": ""}')
+    assert store.load_profile(safe_at(tmp_path))["name"] == "Sam"
+    assert (tmp_path / "profile.json").exists()

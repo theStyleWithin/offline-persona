@@ -21,7 +21,7 @@ class VaultError(ValueError):
     pass
 
 
-def _key(passphrase: str, salt: bytes) -> bytes:
+def derive_key(passphrase: str, salt: bytes) -> bytes:
     return Scrypt(salt=salt, length=32, n=2**16, r=8, p=1).derive(passphrase.encode())
 
 
@@ -31,7 +31,7 @@ def create(path: Path, passphrase: str, method: str) -> None:
         raise VaultError(f"use a passphrase of at least {MIN_PASSPHRASE} characters")
     record = {"over18": True, "method": method, "secret": os.urandom(32).hex()}
     salt, nonce = os.urandom(16), os.urandom(12)
-    sealed = AESGCM(_key(passphrase, salt)).encrypt(nonce, json.dumps(record).encode(), _AAD)
+    sealed = AESGCM(derive_key(passphrase, salt)).encrypt(nonce, json.dumps(record).encode(), _AAD)
     body = {name: base64.b64encode(value).decode()
             for name, value in (("salt", salt), ("nonce", nonce), ("data", sealed))}
     try:
@@ -46,7 +46,7 @@ def open_vault(path: Path, passphrase: str) -> dict:
     try:
         body = json.loads(Path(path).read_text())
         salt, nonce, data = (base64.b64decode(body[k]) for k in ("salt", "nonce", "data"))
-        return json.loads(AESGCM(_key(passphrase, salt)).decrypt(nonce, data, _AAD))
+        return json.loads(AESGCM(derive_key(passphrase, salt)).decrypt(nonce, data, _AAD))
     except FileNotFoundError:
         raise VaultError("no vault yet; run enroll first") from None
     except (InvalidTag, KeyError, ValueError, TypeError):

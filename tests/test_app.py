@@ -11,6 +11,10 @@ def app(tmp_path):
         window = App(folder=tmp_path / "data", vault_path=tmp_path / "vault")
     except tk.TclError:
         pytest.skip("no display")
+    lock = window.screen.winfo_children()[0]
+    lock.passphrase.set("correct horse")
+    lock.again.set("correct horse")
+    lock.go()
     yield window
     window.destroy()
 
@@ -20,7 +24,16 @@ def test_profile_saved(app):
     home.name.set("Sam")
     home.bio.insert("1.0", "hello")
     home.save()
-    assert "hello" in (app.folder / "profile.json").read_text()
+    app.lock()
+    assert not app.pages and app.safe is None
+    lock = app.screen.winfo_children()[0]
+    lock.passphrase.set("wrong horse")
+    with pytest.raises(ValueError):
+        lock.go()
+    lock.passphrase.set("correct horse")
+    lock.go()
+    home = app.pages["Home"]
+    assert home.name.get() == "Sam" and home.bio.get("1.0", "end-1c") == "hello"
 
 
 def test_folders_fill_when_opened(app):

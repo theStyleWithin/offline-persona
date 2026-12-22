@@ -1,6 +1,6 @@
 """The window: a plain home page, age verification and bookmarks. No network use."""
+import base64
 import tkinter as tk
-import webbrowser
 from datetime import date
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
@@ -21,9 +21,26 @@ class App(tk.Tk):
         self.geometry("1000x680")
         self.minsize(760, 520)
 
-        side = ttk.Frame(self, padding=8)
+        self.safe, self.pages, self.screen = None, {}, None
+        self.show_lock()
+        self.protocol("WM_DELETE_WINDOW", self.close)
+
+    def new_screen(self) -> ttk.Frame:
+        if self.screen:
+            self.screen.destroy()
+        self.screen = ttk.Frame(self)
+        self.screen.pack(fill="both", expand=True)
+        return self.screen
+
+    def show_lock(self) -> None:
+        LockPage(self.new_screen(), self).place(relx=0.5, rely=0.4, anchor="center")
+
+    def unlock(self, safe: store.Safe) -> None:
+        self.safe = safe
+        screen = self.new_screen()
+        side = ttk.Frame(screen, padding=8)
         side.pack(side="left", fill="y")
-        body = ttk.Frame(self, padding=12)
+        body = ttk.Frame(screen, padding=12)
         body.pack(side="left", fill="both", expand=True)
         body.rowconfigure(0, weight=1)
         body.columnconfigure(0, weight=1)
@@ -34,25 +51,68 @@ class App(tk.Tk):
             self.pages[name].grid(row=0, column=0, sticky="nsew")
             ttk.Button(side, text=name, width=18, command=lambda n=name: self.show(n)
                        ).pack(pady=2)
+        ttk.Button(side, text="Lock", width=18, command=self.lock).pack(side="bottom")
         self.show("Home")
-        self.protocol("WM_DELETE_WINDOW", self.close)
+
+    def lock(self) -> None:
+        """Save, then drop the key and everything on screen."""
+        self.pages["Home"].save()
+        self.safe, self.pages = None, {}
+        self.show_lock()
 
     def show(self, name: str) -> None:
         self.pages[name].tkraise()
 
     def close(self) -> None:
-        self.pages["Home"].save()
+        if self.safe:
+            self.pages["Home"].save()
         self.destroy()
 
     def report_callback_exception(self, kind, error, trace):
         messagebox.showerror("Offline Persona", str(error))
 
 
+class LockPage(ttk.Frame):
+    """Asks for the passphrase, or for a new one the first time."""
+
+    def __init__(self, parent, app: App):
+        super().__init__(parent)
+        self.app = app
+        self.first = not store.Safe.exists(app.folder)
+        self.passphrase, self.again = tk.StringVar(), tk.StringVar()
+        ttk.Label(self, text="Offline Persona", font=("TkDefaultFont", 18)).pack(pady=(0, 12))
+        if self.first:
+            ttk.Label(self, wraplength=420, justify="center", text=(
+                f"Choose a passphrase of at least {vault.MIN_PASSPHRASE} characters. It encrypts "
+                "your profile and bookmarks. If you forget it, they cannot be recovered."
+            )).pack(pady=(0, 10))
+        fields = [("Passphrase", self.passphrase)]
+        if self.first:
+            fields.append(("Repeat it", self.again))
+        for label, variable in fields:
+            ttk.Label(self, text=label).pack()
+            box = ttk.Entry(self, textvariable=variable, show="*", width=32)
+            box.pack(pady=(0, 8))
+            box.bind("<Return>", lambda _: self.go())
+            if variable is self.passphrase:
+                box.focus_set()
+        ttk.Button(self, text="Create" if self.first else "Unlock", command=self.go).pack()
+
+    def go(self) -> None:
+        if self.first:
+            if self.passphrase.get() != self.again.get():
+                raise ValueError("passphrases do not match")
+            safe = store.Safe.create(self.app.folder, self.passphrase.get())
+        else:
+            safe = store.Safe.open(self.app.folder, self.passphrase.get())
+        self.app.unlock(safe)
+
+
 class HomePage(ttk.Frame):
     def __init__(self, parent, app: App):
         super().__init__(parent)
         self.app = app
-        profile = store.load_profile(app.folder)
+        profile = store.load_profile(app.safe)
 
         self.name = tk.StringVar(value=profile["name"])
         ttk.Label(self, text="Your name").pack()
@@ -78,10 +138,10 @@ class HomePage(ttk.Frame):
 
     def draw_picture(self) -> None:
         self.canvas.delete("all")
-        path = self.app.folder / "picture.png"
+        picture = self.app.safe.read("picture.png")
         side = store.PICTURE_SIZE // 2 + 40
-        if path.is_file():
-            self.picture = tk.PhotoImage(master=self, file=str(path)).subsample(2)
+        if picture:
+            self.picture = tk.PhotoImage(master=self, data=base64.b64encode(picture)).subsample(2)
             self.canvas.create_image(side // 2, side // 2, image=self.picture)
         else:
             self.canvas.create_rectangle(20, 20, side - 20, side - 20, dash=(4, 4))
@@ -91,13 +151,13 @@ class HomePage(ttk.Frame):
         chosen = filedialog.askopenfilename(
             filetypes=[("Pictures", "*.png *.jpg *.jpeg *.gif *.bmp *.webp"), ("All files", "*")])
         if chosen:
-            store.set_picture(self.app.folder, Path(chosen))
+            store.set_picture(self.app.safe, Path(chosen))
             self.draw_picture()
 
     def save(self) -> None:
-        store.save_profile(self.app.folder, self.name.get(), self.bio.get("1.0", "end-1c"))
+        store.save_profile(self.app.safe, self.name.get(), self.bio.get("1.0", "end-1c"))
         self.status.set("Saved")
-        self.after(2000, lambda: self.status.set(""))
+        self.after(2000, self.status.set, "")
 
 
 class AgePage(ttk.Frame):
@@ -197,7 +257,7 @@ class AgePage(ttk.Frame):
 class BookmarkPage(ttk.Frame):
     def __init__(self, parent, app: App):
         super().__init__(parent)
-        self.book = bookmarks.Bookmarks(app.folder / "bookmarks.json")
+        self.book = bookmarks.Bookmarks(app.safe)
         self.cut = None
 
         bar = ttk.Frame(self)
@@ -233,7 +293,6 @@ class BookmarkPage(ttk.Frame):
         holder.columnconfigure(0, weight=1)
         self.tree.bind("<<TreeviewOpen>>", lambda _: self.fill(self.tree.focus()))
         self.tree.bind("<<TreeviewSelect>>", lambda _: self.show_trail())
-        self.tree.bind("<Double-1>", lambda _: self.open_link())
 
         self.status = tk.StringVar()
         ttk.Label(self, textvariable=self.status, wraplength=780).pack(fill="x", pady=(4, 0))
@@ -299,11 +358,6 @@ class BookmarkPage(ttk.Frame):
         if chosen and chosen[0] in self.book.nodes:
             self.status.set(self.book.trail(chosen[0]))
 
-    def open_link(self) -> None:
-        chosen = self.tree.selection()
-        if chosen and chosen[0] in self.book.nodes and self.book.openable(chosen[0]):
-            webbrowser.open(self.book.nodes[chosen[0]]["url"])
-
     def import_file(self) -> None:
         chosen = filedialog.askopenfilename(
             filetypes=[("Bookmark export", "*.html *.htm"), ("All files", "*")])
@@ -317,7 +371,7 @@ class BookmarkPage(ttk.Frame):
                                               initialfile="bookmarks.html")
         if chosen:
             self.book.export_html(Path(chosen))
-            self.status.set(f"Exported to {chosen}")
+            self.status.set(f"Exported to {chosen}. That file is not encrypted.")
 
     def new_folder(self) -> None:
         title = simpledialog.askstring("New folder", "Folder name:")
