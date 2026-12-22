@@ -60,7 +60,7 @@ jobs:
     steps:
       - run: >
           pacman -Syu --noconfirm git python python-cryptography python-pillow tk
-          python-build python-installer python-setuptools python-wheel xorg-server-xvfb xorg-xauth
+          python-build python-installer python-setuptools python-wheel xorg-server-xvfb xorg-xauth ttf-dejavu
       - uses: actions/checkout@v4
       - name: Build, install and start
         run: |

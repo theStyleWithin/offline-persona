@@ -6,7 +6,7 @@ pkgdesc="Your profile and bookmarks, encrypted and offline"
 arch=('any')
 url="https://github.com/theStyleWithin/offline-persona"
 license=('custom')  # set this once the project has a licence
-depends=('python' 'python-cryptography' 'python-pillow' 'tk')
+depends=('python' 'python-cryptography' 'python-pillow' 'tk' 'ttf-font')
 makedepends=('git' 'python-build' 'python-installer' 'python-setuptools' 'python-wheel')
 optdepends=('tesseract: read text from document pictures'
             'tesseract-data-eng: English text recognition'
