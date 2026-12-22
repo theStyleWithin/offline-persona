@@ -1,15 +1,19 @@
-"""Bookmarks: import and export the HTML file every major browser can produce.
+"""Bookmarks: import and export the HTML file every major browser can produce,
+and import the file Brave (like Chrome and Edge) keeps in its profile folder.
 
 Folders are stored as a flat table of nodes, not nested inside each other, and
 nothing here recurses, so there is no limit on how deep the folders go.
 """
 import html
+import json
 from html.parser import HTMLParser
 from pathlib import Path
 
 from .store import Safe
 
 ROOT = "0"
+# Brave counts microseconds from 1601; exported files count seconds from 1970.
+_EPOCH_GAP = 11644473600
 
 
 class Bookmarks:
@@ -91,6 +95,40 @@ class Bookmarks:
                 if len(found) == limit:
                     break
         return found
+
+    def import_file(self, source: Path) -> int:
+        """Import either kind of file, whatever it is called."""
+        with open(source, "rb") as f:
+            start = f.read(64).lstrip(b"\xef\xbb\xbf \t\r\n")
+        return (self.import_brave if start.startswith(b"{") else self.import_html)(source)
+
+    def import_brave(self, source: Path) -> int:
+        """Add Brave's own Bookmarks file as a new folder. The file is only read."""
+        try:
+            data = json.loads(Path(source).read_text(encoding="utf-8-sig"))
+            roots = [r for r in data["roots"].values()
+                     if isinstance(r, dict) and r.get("children")]
+        except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+            raise ValueError("this is not a Brave bookmarks file") from None
+        top = self.add(ROOT, "folder", f"Imported from {Path(source).name}")
+        count = 0
+        stack = [(top, node) for node in reversed(roots)]
+        while stack:
+            parent, node = stack.pop()
+            if not isinstance(node, dict) or node.get("type") not in ("folder", "url"):
+                continue
+            attrs = {}
+            added = str(node.get("date_added", ""))
+            if added.isdigit() and int(added) // 1_000_000 > _EPOCH_GAP:
+                attrs["add_date"] = str(int(added) // 1_000_000 - _EPOCH_GAP)
+            title = str(node.get("name", ""))
+            if node["type"] == "url":
+                self.add(parent, "link", title, str(node.get("url", "")), attrs)
+                count += 1
+            else:
+                folder = self.add(parent, "folder", title, attrs=attrs)
+                stack += [(folder, child) for child in reversed(node.get("children", []))]
+        return count
 
     def import_html(self, source: Path) -> int:
         """Add a browser's export as a new folder. Nothing existing is changed."""

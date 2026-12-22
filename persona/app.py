@@ -360,9 +360,9 @@ class BookmarkPage(ttk.Frame):
 
     def import_file(self) -> None:
         chosen = filedialog.askopenfilename(
-            filetypes=[("Bookmark export", "*.html *.htm"), ("All files", "*")])
+            filetypes=[("All files", "*"), ("Exported bookmarks", "*.html *.htm")])
         if chosen:
-            count = self.book.import_html(Path(chosen))
+            count = self.book.import_file(Path(chosen))
             self.changed()
             self.status.set(f"Imported {count} bookmarks.")
 

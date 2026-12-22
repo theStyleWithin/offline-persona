@@ -19,7 +19,19 @@ The app never uses the network and is not a browser: it lists and organises your
 bookmarks but never opens them. Your profile, picture and bookmarks are kept in `~/.offline-persona`, encrypted
 with a passphrase you choose when the app first opens. **If you forget it, they
 cannot be recovered.** **Lock** saves and closes your data without quitting.
-Exported bookmark files are not encrypted. The age record keeps its own
+Exported bookmark files are not encrypted.
+
+**Brave:** either export from Brave's bookmark manager and import that HTML file,
+or import the file named `Bookmarks` (no extension) from your profile folder:
+
+| System | Usual location |
+|---|---|
+| Windows | `%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\Default\Bookmarks` |
+| macOS | `~/Library/Application Support/BraveSoftware/Brave-Browser/Default/Bookmarks` |
+| Linux | `~/.config/BraveSoftware/Brave-Browser/Default/Bookmarks` |
+
+These folders are hidden, so you may need to paste the path into the file window
+or copy the file somewhere easier first. The app only reads it. The age record keeps its own
 passphrase. The window needs Tk
 (on Linux, the `python3-tk` package).
 
