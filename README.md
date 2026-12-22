@@ -12,6 +12,7 @@ Every answer is marked `self-declared`, and a careful service should reject it.
 
 | Document | How it is read |
 |---|---|
+| Passport with a chip | NFC reader; the government's signature on the data is checked |
 | Passport, national ID card | the machine readable lines |
 | US / Canadian driving licence | the barcode on the back |
 | Other licences, birth certificates and other documents | you type the birthdate and it must appear in the scan |
@@ -29,6 +30,23 @@ python -m persona enroll passport --image my-passport.jpg
 python -m persona demo
 ```
 
+### Passport chip check
+Not yet tried with a real passport or reader. On Linux, installing the reader
+support needs `libpcsclite-dev` and `swig`, and the `pcscd` service running.
+
+You need a PC/SC NFC reader (`pip install -e '.[chip]'`), the `openssl` program,
+and the country signing certificates (CSCA) you trust, as one PEM file. Get them
+from your government or an official master list; none are bundled.
+
+```bash
+python -m persona enroll passport --chip --csca csca.pem
+```
+
+This catches forged or edited passport data. It does **not** detect a copied chip
+or a borrowed passport, and it does not check revocation lists. Services still
+get `self-declared`: they cannot tell that your copy of the program really did
+the check.
+
 To answer a request yourself, save `{"service": "chat.example", "nonce": "abc"}`
 to a file and run `python -m persona approve request.json`.
 
@@ -45,6 +63,6 @@ Nothing is sent over the network.
 - Printed-text reading is English-oriented and has only unit tests, not real documents.
 
 ### Next
-1. Read passport chips over NFC and check the government's signature.
-2. Zero-knowledge proofs, so a service can check that signature without seeing the data.
+1. Zero-knowledge proofs, so a service can check the passport signature without seeing the data.
+2. PACE and chip authentication (detects copied chips).
 3. Device-bound keys, and a check that the holder matches the document.

@@ -10,6 +10,7 @@ dependencies = ["cryptography>=42"]
 
 [project.optional-dependencies]
 scan = ["pillow", "pytesseract", "zxing-cpp"]
+chip = ["pyscard"]
 test = ["pytest"]
 
 [tool.setuptools]
