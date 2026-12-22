@@ -31,6 +31,10 @@ python -m persona demo
 ```
 
 ### Passport chip check
+**Experimental.** If it fails, please open an issue with the error message, your
+reader model and the issuing country. Never post your passport details, its
+`<<<` lines, chip files, photos or vault file.
+
 Not yet tried with a real passport or reader. On Linux, installing the reader
 support needs `libpcsclite-dev` and `swig`, and the `pcscd` service running.
 
