@@ -1,0 +1,9 @@
+__pycache__/
+*.egg-info/
+.venv/
+# Never commit real documents or vaults
+*.vault
+*.png
+*.jpg
+*.jpeg
+*.pdf
