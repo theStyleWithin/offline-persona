@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.theStyleWithin.OfflinePersona</id>
+  <name>Offline Persona</name>
+  <summary>Your profile and bookmarks, encrypted and offline</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <!-- The owner has not chosen a licence yet. Set it before submitting anywhere. -->
+  <project_license>LicenseRef-proprietary</project_license>
+  <developer id="io.github.thestylewithin">
+    <name>theStyleWithin</name>
+  </developer>
+  <description>
+    <p>A plain home page for your name, picture and a note about yourself, a bookmark
+    organiser that imports browser exports without opening them, and an experimental
+    age check that never sends your document anywhere.</p>
+    <p>The age check is self-declared: services cannot rely on it.</p>
+  </description>
+  <launchable type="desktop-id">io.github.theStyleWithin.OfflinePersona.desktop</launchable>
+  <url type="homepage">https://github.com/theStyleWithin/offline-persona</url>
+  <url type="bugtracker">https://github.com/theStyleWithin/offline-persona/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-22"/>
+  </releases>
+</component>

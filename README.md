@@ -1,6 +1,24 @@
 # offline-persona
 a simple offline bio of your offline and online digital self. Your computer and what you do on it is essentially an extension of yourself.
 
+## Install
+
+The `packages` workflow (under **Actions**) builds these; download them from a
+finished run.
+
+| You use | File |
+|---|---|
+| Any Linux with glibc 2.35 or newer | `.AppImage`: make it executable and run it |
+| Debian, Ubuntu, Mint | `.deb` |
+| Fedora and relatives | `.rpm` |
+| Anything with Flatpak | `.flatpak`: `flatpak install Offline-Persona.flatpak` |
+| Arch | [packaging/aur](packaging/aur) |
+| Windows | installer or portable `.exe` |
+
+All builds are x86_64. Outside Flatpak, install `tesseract` to scan documents
+and `openssl` for passport chips. The Windows builds are unsigned, so Windows
+may warn before running them, and they do not include either program.
+
 ## The app
 
 ```bash

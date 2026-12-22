@@ -5,7 +5,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from . import chip, documents, passport, protocol, scan, vault
+from . import chip, documents, passport, protocol, scan, store, vault
 from .documents import DocumentError
 
 DOCUMENTS = ("passport", "id-card", "driving-licence", "other")
@@ -92,10 +92,27 @@ def run_app(args) -> None:
     App(vault_path=args.vault).mainloop()
 
 
+def self_test(args) -> None:
+    """Used when building packages: open the window once, with throwaway data."""
+    import tempfile
+
+    from PIL import ImageTk  # noqa: F401  (checks the pieces a package must include)
+
+    from .app import App
+
+    with tempfile.TemporaryDirectory() as folder:
+        app = App(folder=Path(folder) / "data", vault_path=Path(folder) / "vault")
+        app.unlock(store.Safe.create(app.folder, "self test passphrase"))
+        app.update()
+        app.destroy()
+    print("self-test passed")
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="persona", description="Offline age check prototype")
     parser.add_argument("--vault", type=Path, default=Path.home() / ".offline-persona.vault")
-    commands = parser.add_subparsers(required=True)
+    commands = parser.add_subparsers()
+    parser.set_defaults(run=run_app)  # no command: open the window
     p = commands.add_parser("enroll", help="check a document once")
     p.add_argument("document", choices=DOCUMENTS)
     p.add_argument("--image", type=Path, help="picture or scan of the document")
@@ -110,6 +127,7 @@ def main(argv=None) -> int:
     p.set_defaults(run=approve)
     commands.add_parser("demo", help="try a pretend service").set_defaults(run=demo)
     commands.add_parser("app", help="open the window").set_defaults(run=run_app)
+    commands.add_parser("self-test", help="check this installation").set_defaults(run=self_test)
     args = parser.parse_args(argv)
     try:
         args.run(args)
